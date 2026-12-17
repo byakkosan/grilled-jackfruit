@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <title>USDC Vault Tracker</title>
     <style>
       body {
@@ -39,8 +39,10 @@
     <p id="status" role="status" class="mono">Loading snapshots…</p>
     <div id="chart" aria-label="Daily vault position value in USDC"></div>
 
-    <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@5.0.0/dist/lightweight-charts.standalone.production.js"></script>
-    <script>
+    <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@5.4.0/dist/lightweight-charts.standalone.production.js"></script>
+    <script type="module">
+      import { getVaultValue } from "./vault.js";
+
       async function drawChart() {
         const status = document.getElementById("status");
         const container = document.getElementById("chart");
@@ -104,11 +106,10 @@
         display.textContent = "Loading…";
 
         try {
-          const response = await fetch("/api/value", { cache: "no-store" });
-          if (!response.ok) throw new Error("Read failed");
-          const { value } = await response.json();
+          const value = await getVaultValue();
           display.textContent = `${value} USDC`;
-        } catch {
+        } catch (error) {
+          console.error("Could not read vault value:", error);
           display.textContent = "Unavailable";
         }
       }

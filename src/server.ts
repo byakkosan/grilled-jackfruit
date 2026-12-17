@@ -1,5 +1,3 @@
-import { getVaultValue } from "./getVaultValue";
-
 const server = Bun.serve({
   hostname: "localhost",
   port: 3000,
@@ -7,12 +5,15 @@ const server = Bun.serve({
     "/": () => new Response(Bun.file("./public/index.html")),
     "/favicon.svg": () => new Response(Bun.file("./public/favicon.svg")),
     "/data.json": () => new Response(Bun.file("./public/data.json")),
-    "/api/value": async () => {
-      try {
-        return Response.json({ value: await getVaultValue() });
-      } catch {
-        return new Response("Could not read vault value", { status: 500 });
-      }
+    "/vault.js": async () => {
+      const result = await Bun.build({
+        entrypoints: ["./src/getVaultValue.ts"],
+        target: "browser",
+      });
+      if (!result.success) return new Response("Build failed", { status: 500 });
+      return new Response(result.outputs[0], {
+        headers: { "Content-Type": "text/javascript" },
+      });
     },
   },
 });
