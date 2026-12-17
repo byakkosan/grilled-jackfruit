@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>USDC Vault Tracker</title>
+    <style>
+      body {
+        max-width: 900px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+        color: #172033;
+        font-family: system-ui, sans-serif;
+      }
+      #chart {
+        height: 360px;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      #status,
+      .note {
+        color: #475569;
+      }
+      .mono {
+        font-family: monospace;
+        font-size-adjust: 0.63;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>USDC Vault Tracker</h1>
+    <p>Steakhouse High Yield USDC</p>
+
+    <p>Current value: <span id="current-value" class="mono">Loading…</span></p>
+    <button id="refresh-value">Refresh value</button>
+
+    <p id="status" role="status" class="mono">Loading snapshots…</p>
+    <div id="chart" aria-label="Daily vault position value in USDC"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@5.0.0/dist/lightweight-charts.standalone.production.js"></script>
+    <script>
+      async function drawChart() {
+        const status = document.getElementById("status");
+        const container = document.getElementById("chart");
+
+        try {
+          const response = await fetch("./data.json", { cache: "no-cache" });
+          if (!response.ok) throw new Error(`data.json: HTTP ${response.status}`);
+
+          const rows = await response.json();
+          // Keep one point per UTC date, sorted oldest first.
+          const points = [...new Map(rows.map((row) => [row.time, row])).values()].sort((a, b) =>
+            a.time.localeCompare(b.time),
+          );
+          const readings = points.filter((point) => Number.isFinite(point.value));
+
+          if (!readings.length) {
+            status.textContent = "No snapshots yet.";
+            return;
+          }
+
+          const { createChart, LineSeries, LineStyle } = window.LightweightCharts;
+          const chart = createChart(container, {
+            autoSize: true,
+            timeScale: { timeVisible: false },
+          });
+
+          const series = chart.addSeries(LineSeries, {
+            color: "#2563eb",
+            lineWidth: 2,
+            pointMarkersVisible: true,
+            priceFormat: { type: "price", precision: 6, minMove: 0.000001 },
+            priceLineVisible: false,
+          });
+
+          series.setData(
+            points.map(({ time, value }) => (Number.isFinite(value) ? { time, value } : { time })),
+          );
+
+          series.createPriceLine({
+            price: readings[0].value,
+            color: "#64748b",
+            lineStyle: LineStyle.Dashed,
+            lineWidth: 1,
+            axisLabelVisible: true,
+          });
+
+          chart.timeScale().fitContent();
+
+          const latest = readings[readings.length - 1];
+          status.textContent = `Latest snapshot: ${latest.value.toFixed(6)} USDC @ ${latest.time} UTC`;
+        } catch (error) {
+          console.error(error);
+          status.textContent = "Could not load the chart. Check data.json and reload.";
+        }
+      }
+
+      drawChart();
+
+      async function refreshValue() {
+        const display = document.getElementById("current-value");
+        display.textContent = "Loading…";
+
+        try {
+          const response = await fetch("/api/value", { cache: "no-store" });
+          if (!response.ok) throw new Error("Read failed");
+          const { value } = await response.json();
+          display.textContent = `${value} USDC`;
+        } catch {
+          display.textContent = "Unavailable";
+        }
+      }
+
+      document.getElementById("refresh-value").addEventListener("click", refreshValue);
+      refreshValue();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "usdc-yield",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "bun --hot ./src/server.ts"
+  },
+  "devDependencies": {
+    "typescript": "~7.0.2",
+    "@types/bun": "latest"
+  },
+  "dependencies": {
+    "viem": "^2.58.14"
+  }
+}
